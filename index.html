@@ -1398,7 +1398,8 @@
   function resetFilters(){
     $('f_reg').value=''; $('f_estado').value='(TODOS)'; $('f_detalle').value='(TODOS)';
     $('f_min_qdias').value=0; $('f_min_sinupd').value=0;
-    $('f_solo_vencidos').checked=false; $('f_solo_coord').checked=false; $('f_solo_contacto').checked=false;
+    $('f_solo_vencidos').checked=false; $('f_solo_coord').checked=false;
+    $('f_solo_contacto').checked = false;
     applyFilters();
   }
   
@@ -1406,8 +1407,11 @@
 
   function toggleContacto() {
     const cb = $('f_solo_contacto');
-    cb.checked = !cb.checked;
-    applyFilters();
+    // Agregamos un control de seguridad para evitar errores al hacer clic en el KPI
+    if (cb) {
+      cb.checked = !cb.checked;
+      applyFilters();
+    }
   }
 
   // ========= EXPORTACIÓN AVANZADA A EXCEL =========
@@ -1516,7 +1520,7 @@
     const coordLog = activosFiltrados.filter(r => isCoordLogistica(r.N || '')).length;
     const coordSala = activosFiltrados.filter(r => isCoordSala(r.N || '')).length;
 
-    // KPI "En contacto" - NUEVO
+    // KPI "En contacto" calculado e integrado en la grilla nativa
     const enContacto = activosFiltrados.filter(r => {
       const est = String(r.M ?? '').trim().toUpperCase();
       const det = String(r.N ?? '').trim();
@@ -1530,7 +1534,7 @@
       {v: coordSala, t:'Coord. Sala'},
       {v: totalHist, t:'Finalizados (Historico)'},
       {v: totalHist ? (pct + '%') : '-', t:'% Recuperado (Hist)'},
-      {v: enContacto, t:'En contacto', isClickable: true}
+      {v: enContacto, t:'En contacto', isClickable: true} // Integrado directamente
     ];
 
     $('kpis').innerHTML = kpis.map(k => {
