@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Panel Desvinculados - Visualizador</title>
+
+  <!-- ✅ Carga offline/local -->
+  <script src="./xlsx.full.min.js"></script>
+
+  <style>
+    /* ==========================================
+       NEO BRUTALISM THEME VARIABLES
+       ========================================== */
+    :root {
+      --bg: #f0f4f8;
+      --panel: #ffffff;
+      --panel2: #e2e8f0;
+      --text: #000000;
+      --muted: #475569;
+      --border: #000000;
+      --bw: 3px;
+      --shadow-color: #000000;
+      --shadow: 6px 6px 0px var(--shadow-color);
+      --shadow-sm: 3px 3px 0px var(--shadow-color);
+      
+      --primary: #facc15;
+      --primary2: #f472b6;
+      --accent: #38bdf8;
+      --warning: #fb923c;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --chip: #a78bfa;
+      
+      --input: #ffffff;
+      --banner: #bbf7d0;
+      --tableHead: #e2e8f0;
+      --rowHover: #f1f5f9;
+      --radius: 4px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #121212;
+      --panel: #1e1e1e;
+      --panel2: #2d2d2d;
+      --text: #ffffff;
+      --muted: #a1a1aa;
+      --border: #ffffff;
+      --shadow-color: #ffffff;
+      
+      --primary: #d9ff00; 
+      --primary2: #ff00ea;
+      --accent: #00e1ff;
+      --warning: #ffaa00;
+      --danger: #ff3333;
+      --ok: #00ff6a;
+      --chip: #9d4edd;
+      
+      --input: #1e1e1e;
+      --banner: #3f6212;
+      --tableHead: #2d2d2d;
+      --rowHover: #333333;
+    }
+
+    /* ==========================================
+       GLOBAL
+       ========================================== */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    ::-webkit-scrollbar {
+      width: 14px;
+      border-left: var(--bw) solid var(--border);
+      background: var(--bg);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border: var(--bw) solid var(--border);
+    }
+
+    /* ==========================================
+       SISTEMA DE BLOQUEO (AUTH)
+       ========================================== */
+    body.locked .app { display: none !important; }
+    body:not(.locked) #auth_overlay { display: none !important; }
+
+    #auth_overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    @keyframes shake {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-5px); }
+      100% { transform: translateX(0); }
+    }
+
+    /* ==========================================
+       LAYOUT PRINCIPAL
+       ========================================== */
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border: var(--bw) solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: sticky;
+      top: 24px;
+      height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: var(--primary);
+      border: var(--bw) solid var(--border);
+      box-shadow: var(--shadow-sm);
+      color: #000;
+    }
+    html[data-theme="dark"] .brand { color: #000; }
+
+    .brand .logo {
+      width: 44px; height: 44px;
+      display: grid; place-items: center;
+      background: #fff;
+      border: var(--bw) solid #000;
+      font-weight: 900;
+      font-size: 22px;
+      color: #000;
+      box-shadow: 2px 2px 0px #000;
+    }
+    .brand .title { line-height: 1.2; }
+    .brand .title b { display: block; font-size: 16px; font-weight: 900; text-transform: uppercase; letter-spacing: -0.5px; }
+    .brand .title span { display: block; font-size: 12px; font-weight: 700; color: #222; }
+
+    .nav {
+      display: flex; flex-direction: column; gap: 10px;
+      margin-top: 10px;
+    }
+    .nav button {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      border: var(--bw) solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .nav button:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow);
+    }
+    .nav button:active {
+      transform: translate(3px, 3px) !important;
+      box-shadow: 0px 0px 0px var(--border) !important;
+    }
+    .nav button.active {
+      background: var(--primary2);
+      color: #000 !important;
+      border-color: var(--border);
+    }
+    html[data-theme="dark"] .nav button.active { border-color: #fff; }
+
+    .sideTip {
+      margin-top: auto;
+      padding: 14px;
+      border-radius: var(--radius);
+      border: var(--bw) dashed var(--border);
+      background: var(--panel2);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      box-shadow: inset 3px 3px 0px rgba(0,0,0,0.05);
+    }
+
+    .main { display: flex; flex-direction: column; gap: 20px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .banner {
+      background: var(--banner);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    html[data-theme="light"] .banner { color: #000; }
+    .banner strong { font-size: 15px; font-weight: 900; text-transform: uppercase; }
+    .banner input[type="file"] { font-weight: bold; font-family: inherit; }
+    .banner .status { margin-left: auto; font-weight: 900; font-size: 14px; text-transform: uppercase; }
+
+    .chip, .badgeSrc {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px;
+      border-radius: var(--radius);
+      background: var(--chip);
+      border: var(--bw) solid var(--border);
+      font-size: 12px;
+      font-weight: 900;
+      color: #000 !important;
+      text-transform: uppercase;
+      box-shadow: 2px 2px 0px var(--border);
+    }
+
+    .topbar { display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap:wrap; }
+
+    .controls {
+      display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end;
+      background: var(--panel);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      flex: 1;
+    }
+
+    .card {
+      background: var(--panel);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 16px 0;
+      font-size: 18px;
+      font-weight: 900;
+      text-transform: uppercase;
+      display: flex; align-items: center; gap: 12px;
+      border-bottom: var(--bw) solid var(--border);
+      padding-bottom: 10px;
+    }
+    .card h3::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      background: var(--text);
+      display: inline-block;
+      border: 2px solid var(--border);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 8px; min-width: 160px; }
+    .field label {
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .field input, .field select {
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--input);
+      color: var(--text);
+      outline: none;
+      box-shadow: var(--shadow-sm);
+      transition: background 0.1s;
+      height: 46px;
+    }
+    .field input:focus, .field select:focus { background: #fffae6; }
+    html[data-theme="dark"] .field input:focus, html[data-theme="dark"] .field select:focus { background: #333; }
+    
+    .field input[readonly] { 
+      background: var(--panel2); 
+      box-shadow: none; 
+      border-style: dashed; 
+      opacity: 1;
+    }
+    .field input.qdias { 
+      background: var(--warning); 
+      color: #000; 
+      border-style: solid; 
+      box-shadow: var(--shadow-sm); 
+    }
+
+    .btn {
+      border: var(--bw) solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s, box-shadow 0.1s;
+      height: 46px;
+    }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow); }
+    .btn:active { transform: translate(3px, 3px) !important; box-shadow: 0px 0px 0px var(--border) !important; }
+    .btn.primary { background: var(--primary); color: #000 !important; }
+
+    .filtersBar { 
+      display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; margin-top:20px; 
+      padding:16px; background:var(--panel2); border:var(--bw) dashed var(--border); border-radius:var(--radius); 
+    }
+    .chk { 
+      display:flex; align-items:center; gap:8px; padding:0 14px; height: 46px;
+      border:var(--bw) solid var(--border); border-radius:var(--radius); background:var(--panel); 
+      font-weight:800; font-size:13px; cursor:pointer; box-shadow:var(--shadow-sm); color:var(--text);
+    }
+    .chk input { width:18px; height:18px; accent-color:var(--primary); cursor:pointer; }
+    .searchBox { display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap; }
+
+    .sema {
+      display:inline-flex; align-items:center; gap:8px; padding:0 14px; height:46px;
+      border:var(--bw) solid var(--border); border-radius:var(--radius);
+      font-size:14px; font-weight:900; text-transform:uppercase;
+      box-shadow:var(--shadow-sm); color:#000;
+    }
+    .sema .dot { width:12px; height:12px; border:2px solid #000; border-radius:50%; background:#fff; }
+    .sema.ok { background:var(--ok); } .sema.ok .dot { background:#fff; }
+    .sema.warn { background:var(--warning); } .sema.warn .dot { background:#fff; }
+    .sema.bad { background:var(--danger); } .sema.bad .dot { background:#fff; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: var(--bw) solid var(--border);
+      background: var(--panel);
+      box-shadow: var(--shadow-sm);
+    }
+    thead th {
+      background: var(--tableHead);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      padding: 14px 12px;
+      text-align: left;
+      border-bottom: var(--bw) solid var(--border);
+      border-right: var(--bw) solid var(--border);
+    }
+    thead th:last-child { border-right: none; }
+    tbody td {
+      padding: 12px;
+      border-bottom: var(--bw) solid var(--border);
+      border-right: var(--bw) solid var(--border);
+      font-size: 14px;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    tbody td:last-child { border-right: none; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--rowHover); cursor: pointer; }
+
+    .muted { color: var(--muted); font-weight: 700; }
+    .hide { display: none !important; }
+
+    .kpiGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 16px; }
+    .kpi {
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+    }
+    .kpi b { font-size: 26px; font-weight: 900; display: block; margin-bottom: 6px; }
+    .kpi span { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--text); }
+    
+    .kpi:nth-child(1) { background: var(--primary); color: #000; }
+    .kpi:nth-child(2) { background: var(--danger); color: #000; }
+    .kpi:nth-child(3) { background: var(--accent); color: #000; }
+    .kpi:nth-child(4) { background: var(--primary2); color: #000; }
+    .kpi:nth-child(5) { background: var(--panel2); }
+    .kpi:nth-child(6) { background: var(--ok); color: #000; }
+    .kpi:nth-child(7) { background: #f97316; color: #000; cursor: pointer; transition: transform 0.1s; box-shadow: var(--shadow-sm); }
+    .kpi:nth-child(7):hover { transform: translate(-2px, -2px); box-shadow: var(--shadow); }
+    html[data-theme="dark"] .kpi span { color: inherit; }
+
+    .modalOverlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.8);
+      display: none; align-items: center; justify-content: center;
+      padding: 24px; z-index: 999;
+      backdrop-filter: blur(4px);
+    }
+    .modal {
+      width: min(1100px, 98vw);
+      max-height: 92vh;
+      overflow: auto;
+      background: var(--bg);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 12px 12px 0px var(--shadow-color);
+      padding: 24px;
+    }
+    .modalHeader {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .tabs { display: flex; gap: 12px; }
+    .tab {
+      padding: 0 16px; height: 46px;
+      border-radius: var(--radius);
+      border: var(--bw) solid var(--border);
+      background: var(--panel2);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #000;
+      transform: translate(3px, 3px);
+      box-shadow: 0 0 0 var(--border);
+    }
+    textarea {
+      width: 100%;
+      min-height: 340px;
+      resize: vertical;
+      padding: 16px;
+      border-radius: var(--radius);
+      border: var(--bw) solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      font-family: monospace;
+      box-shadow: inset 4px 4px 0px rgba(0,0,0,0.05);
+    }
+    html[data-theme="dark"] textarea { box-shadow: inset 4px 4px 0px rgba(255,255,255,0.05); }
+
+    @media (max-width: 1100px){
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: relative; height: auto; top: auto; }
+      .kpiGrid { grid-template-columns: repeat(2, 1fr); }
+      .grid2, .grid3, .row2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<!-- La clase 'locked' oculta la app y muestra la pantalla de clave -->
+<body class="locked">
+
+  <!-- ==========================================
+       PANTALLA DE ACCESO (AUTH)
+       ========================================== -->
+  <div id="auth_overlay">
+    <div class="card" style="max-width: 420px; width: 100%; text-align: center; box-shadow: 8px 8px 0px var(--shadow-color);">
+      <div class="logo" style="width: 58px; height: 58px; margin: 0 auto 20px; font-size: 28px; font-weight: 900; background: #fff; border: var(--bw) solid #000; display: grid; place-items: center; box-shadow: 3px 3px 0px #000; color: #000;">🔒</div>
+      <h2 style="margin: 0 0 10px; font-size: 22px; font-weight: 900; text-transform: uppercase;">Acceso Protegido</h2>
+      <p style="margin: 0 0 24px; font-size: 14px; font-weight: 700; color: var(--muted);">Ingrese la clave maestra para acceder al visualizador.</p>
+      
+      <div class="field" style="text-align: left;">
+        <input type="password" id="auth_pwd" placeholder="Contraseña..." style="text-align: center; font-size: 18px; letter-spacing: 2px;" onkeydown="if(event.key==='Enter') verifyAuth()" autofocus />
+      </div>
+      <div id="auth_error" style="color: var(--danger); font-size: 14px; font-weight: 800; margin-top: 12px; display: none;">❌ Clave incorrecta</div>
+      
+      <button class="btn primary" style="width: 100%; margin-top: 24px; justify-content: center; font-size: 16px; height: 50px;" onclick="verifyAuth()">INGRESAR AL SISTEMA</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">R</div>
+        <div class="title">
+          <b>Panel Desvinculados</b>
+          <span>Visualizador local (Excel)</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button id="nav_resumen" class="active" onclick="showView('resumen')">Resumen del caso <span>›</span></button>
+        <button id="nav_tablero" onclick="showView('tablero')">Tablero <span>›</span></button>
+        <button id="nav_mensajes" onclick="showView('mensajes')">Mensajes <span>›</span></button>
+        <button id="nav_historial" onclick="showView('historial')">Historial contactos <span>›</span></button>
+        <button id="nav_finalizados" onclick="showView('finalizados')">Buscar finalizados <span>›</span></button>
+      </nav>
+
+      <div class="sideTip">
+        Semáforo por <b>QDIAS (P)</b>:<br>🟢 &lt; 30 | 🟡 30–59 | 🔴 <b>≥ 60 VENCIDO</b><br><br>
+        Tip: en <b>Tablero</b> podés hacer click en un registro para abrirlo directo en <b>Resumen</b>.
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <!-- BANNER -->
+      <div class="banner">
+        <strong>📁 PASO 1: Seleccioná el Excel:</strong>
+        <input type="file" id="file_input" accept=".xlsx,.xls,.xlsm" />
+        <span class="chip">Estado librería: <b id="lib_badge">verificando…</b></span>
+        <span id="status" class="status">Inicializando…</span>
+      </div>
+
+      <!-- TOPBAR -->
+      <div class="topbar">
+        <div class="controls">
+          <div class="field" style="min-width:180px;">
+            <label>🔎 ID REGISTRO (A)</label>
+            <input id="reg_input" placeholder="ID y Enter"/>
+          </div>
+
+          <div class="field" style="min-width:140px;">
+            <label>Contacto Nro.</label>
+            <input id="contacto_nro" placeholder="Ej: 1"/>
+          </div>
+
+          <div class="field" style="min-width:150px;">
+            <label>Fecha Update (BE)</label>
+            <input id="res_update" readonly/>
+          </div>
+
+          <div class="field" style="min-width:100px;">
+            <label>QDIAS (P)</label>
+            <input id="res_qdias" class="qdias" readonly/>
+          </div>
+
+          <!-- Semáforo Superior -->
+          <div class="sema ok" id="sema_chip" style="display:none;">
+            <span class="dot"></span><b id="sema_text">OK</b>
+          </div>
+
+          <button class="btn primary" onclick="openMessagesModal()">💬 Ver mensajes</button>
+          <button class="btn" onclick="copyResumenCaso()">📋 Copiar resumen</button>
+        </div>
+
+        <button class="btn" id="theme_btn" onclick="toggleTheme()" style="height: 100%;">🌙 Tema</button>
+      </div>
+
+      <!-- VIEWS -->
+      <section id="view_resumen">
+        <div class="grid2">
+          <div class="card">
+            <h3>Estado del caso</h3>
+            <div class="row2">
+              <div class="field">
+                <label>Estado (M)</label>
+                <input id="res_estado" readonly />
+              </div>
+              <div class="field">
+                <label>Detalle (N)</label>
+                <input id="res_detalle" readonly />
+              </div>
+            </div>
+            <div class="muted" style="margin-top:14px; font-size:12px; border-top: 2px dashed var(--border); padding-top:10px;">
+              * “COORDINADO ENTREGA LOGISTICA / EN SALA” se considera dependencia de terceros.
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Equipo a recuperar</h3>
+            <div class="row2">
+              <div class="field">
+                <label>Ticket (T)</label>
+                <input id="res_ticket" readonly />
+              </div>
+              <div class="field">
+                <label>ID (U)</label>
+                <input id="res_eq_id" readonly />
+              </div>
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field">
+                <label>Nro. Serie (V)</label>
+                <input id="res_eq_serie" readonly />
+              </div>
+              <div class="field">
+                <label>Modelo (W)</label>
+                <input id="res_eq_modelo" readonly />
+              </div>
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field">
+                <label>Fecha Recupero (S)</label>
+                <input id="res_fecha_rec" readonly />
+              </div>
+              <div class="field">
+                <label>Fecha update/control (BF)</label>
+                <input id="res_tipo_rec" readonly />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>Datos Desvinculado</h3>
+            <div class="field">
+              <label>Nombre (G)</label>
+              <input id="res_nom" readonly />
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field">
+                <label>DNI (F)</label>
+                <input id="res_dni" readonly />
+              </div>
+              <div class="field">
+                <label>Teléfono (H)</label>
+                <input id="res_tel" readonly />
+              </div>
+            </div>
+            <div class="field" style="margin-top:16px;">
+              <label>Email (I)</label>
+              <input id="res_mail" readonly />
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Datos Jefe</h3>
+            <div class="field">
+              <label>Nombre Jefe (J)</label>
+              <input id="res_jnom" readonly />
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field">
+                <label>Tel Jefe (K)</label>
+                <input id="res_jtel" readonly />
+              </div>
+              <div class="field">
+                <label>Email Jefe (L)</label>
+                <input id="res_jmail" readonly />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:20px; padding-top:20px; border-top: 3px solid var(--border);">
+              <button class="btn" onclick="showView('mensajes')">Ir a Mensajes</button>
+              <button class="btn" onclick="showView('historial')">Ir a Historial</button>
+            </div>
+            <div class="muted" style="margin-top:10px; font-size:12px;">
+              Los mensajes se generan con variables del caso y el bloque logístico queda sin completar.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Vista rápida: Historial (últimos intentos)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:60px;">#</th>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Evidencia</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbl_hist_resumen">
+              <tr><td colspan="5" class="muted" style="text-align:center;">Cargá el Excel y buscá un registro</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view_tablero" class="hide">
+        <div class="card">
+          <h3>Tablero de avance</h3>
+          <div class="muted" style="margin-top:-6px; margin-bottom:16px; font-size:13px;">
+            Se calcula con <b>Desvinculados</b> (activos) y <b>Historico</b> (finalizados). <span id="lbl_mostrando"></span>
+          </div>
+
+          <div class="kpiGrid" id="kpis">
+            <!-- KPIs renderizados por JS -->
+          </div>
+
+          <!-- Filtros de Tablero -->
+          <div class="filtersBar">
+            <div class="field" style="min-width:160px;">
+              <label>Buscar registro</label>
+              <input id="f_reg" placeholder="Ej: 614">
+            </div>
+            <div class="field" style="min-width:220px;">
+              <label>Estado (M)</label>
+              <select id="f_estado"></select>
+            </div>
+            <div class="field" style="min-width:260px;">
+              <label>Detalle (N)</label>
+              <select id="f_detalle"></select>
+            </div>
+            <div class="field" style="min-width:110px;">
+              <label>Min QDIAS</label>
+              <input id="f_min_qdias" type="number" min="0" value="0">
+            </div>
+            <div class="field" style="min-width:140px;">
+              <label>Días sin update &gt;=</label>
+              <input id="f_min_sinupd" type="number" min="0" value="0">
+            </div>
+            <label class="chk">
+              <input id="f_solo_vencidos" type="checkbox"> Solo vencidos (≥ 60)
+            </label>
+            <label class="chk">
+              <input id="f_solo_coord" type="checkbox"> Solo coord.
+            </label>
+            <label class="chk">
+              <input id="f_solo_contacto" type="checkbox"> Solo en contacto
+            </label>
+            <button class="btn" onclick="resetFilters()">↺ Reset</button>
+            <button class="btn primary" onclick="applyFilters()">Aplicar</button>
+            <button class="btn" style="background:var(--accent); color:#000;" onclick="abrirModalExportar()">📥 Exportar a Excel</button>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>Distribución por Estado (M)</h3>
+            <table>
+              <thead><tr><th>Estado</th><th style="width:100px;">Casos</th></tr></thead>
+              <tbody id="tbl_estado"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3>Distribución por Detalle (N)</h3>
+            <table>
+              <thead><tr><th>Detalle</th><th style="width:100px;">Casos</th></tr></thead>
+              <tbody id="tbl_detalle"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Casos a revisar (prioridad)</h3>
+          <div class="muted" style="margin:6px 0 16px 0; font-size:13px;">
+            Click en una fila para abrir el caso en Resumen.
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:100px;">Registro</th>
+                <th style="width:140px;">Semáforo</th>
+                <th>Estado</th>
+                <th>Detalle</th>
+                <th style="width:100px;">QDIAS</th>
+                <th style="width:140px;">Días sin update</th>
+                <th style="width:120px;">Score</th>
+              </tr>
+            </thead>
+            <tbody id="tbl_revisar"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view_mensajes" class="hide">
+        <div class="grid2">
+          <div class="card">
+            <h3>Mensaje para Desvinculado</h3>
+            <textarea id="msg_desv" readonly>Buscá un registro para generar el mensaje…</textarea>
+            <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+              <button class="btn primary" onclick="copyText('msg_desv')">📋 Copiar</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Mensaje para Jefe</h3>
+            <textarea id="msg_jefe" readonly>Buscá un registro para generar el mensaje…</textarea>
+            <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+              <button class="btn primary" onclick="copyText('msg_jefe')">📋 Copiar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view_historial" class="hide">
+        <div class="card">
+          <h3>Historial completo de contactos (Z a AS)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:60px;">#</th>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Evidencia</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbl_hist_full">
+              <tr><td colspan="5" class="muted" style="text-align:center;">Cargá el Excel y buscá un registro</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECCIÓN: FINALIZADOS -->
+      <section id="view_finalizados" class="hide">
+        <div class="card">
+          <h3>Búsqueda de casos finalizados (Hoja Historico)</h3>
+          <div class="searchBox">
+            <div class="field" style="min-width:180px;">
+              <label>ID Registro (A)</label>
+              <input id="hist_reg_input" placeholder="ID y Enter">
+            </div>
+            <div class="field" style="min-width:220px;">
+              <label>Buscar por nombre (G)</label>
+              <input id="hist_nom_input" placeholder="Nombre (opcional)">
+            </div>
+            <button class="btn primary" onclick="buscarHistorico()">🔎 Buscar en Historico</button>
+            <button class="btn" onclick="limpiarBusquedaHistorico()">↺ Limpiar</button>
+            <span class="badgeSrc" id="hist_sheet_badge">Hoja Historico: pendiente</span>
+          </div>
+          <div class="muted" style="margin-top:16px; font-size:13px; border-top: 2px dashed var(--border); padding-top:10px;">
+            Tip: si ingresás Registro busca exacto. Si dejás vacío Registro, podés listar por nombre (coincidencia parcial).
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>Detalle del caso finalizado</h3>
+            <div class="row2">
+              <div class="field"><label>Registro (A)</label><input id="h_res_reg" readonly></div>
+              <div class="field"><label>Fuente</label><input id="h_res_fuente" readonly></div>
+            </div>
+            <div class="field" style="margin-top:16px;"><label>Desvinculado (G)</label><input id="h_res_nom" readonly></div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field"><label>Estado (M)</label><input id="h_res_estado" readonly></div>
+              <div class="field"><label>Detalle (N)</label><input id="h_res_detalle" readonly></div>
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field"><label>Fecha Recupero (S)</label><input id="h_res_fecha_rec" readonly></div>
+              <div class="field"><label>QDIAS (P)</label><input id="h_res_qdias" readonly></div>
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field"><label>Ticket (T)</label><input id="h_res_ticket" readonly></div>
+              <div class="field"><label>ID Equipo (U)</label><input id="h_res_eqid" readonly></div>
+            </div>
+            <div class="row2" style="margin-top:16px;">
+              <div class="field"><label>Serie (V)</label><input id="h_res_serie" readonly></div>
+              <div class="field"><label>Modelo (W)</label><input id="h_res_modelo" readonly></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Resultados / coincidencias</h3>
+            <table>
+              <thead><tr><th style="width:100px;">Registro</th><th>Nombre</th><th>Detalle</th><th style="width:130px;">F. Recupero</th></tr></thead>
+              <tbody id="tbl_hist_busqueda"><tr><td colspan="4" class="muted" style="text-align:center;">Cargá el Excel y realizá una búsqueda</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Historial de contactos del caso finalizado (si aplica)</h3>
+          <table>
+            <thead><tr><th style="width:60px;">#</th><th>Fecha</th><th>Tipo</th><th>Evidencia</th><th>Observaciones</th></tr></thead>
+            <tbody id="tbl_hist_finalizado_contactos"><tr><td colspan="5" class="muted" style="text-align:center;">Sin selección</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- MODAL EXPORTAR EXCEL -->
+      <div class="modalOverlay" id="modalExportOverlay" onclick="if(event.target.id==='modalExportOverlay') cerrarModalExportar()">
+        <div class="modal" onclick="event.stopPropagation()" style="max-width: 500px;">
+          <div class="modalHeader" style="border-bottom: var(--bw) solid var(--border); padding-bottom: 12px; margin-bottom: 20px;">
+            <h3 style="margin:0; font-size:18px; font-weight:900; text-transform:uppercase; display:flex; align-items:center; gap:8px;">
+              <span style="font-size:24px;">📥</span> Configurar Exportación
+            </h3>
+            <button class="btn" style="background:var(--danger); color:#000; height:36px; padding:0 12px;" onclick="cerrarModalExportar()">✖</button>
+          </div>
+          
+          <div style="margin-bottom: 20px; font-size: 15px; font-weight: 700; background:var(--panel2); padding:12px; border:var(--bw) dashed var(--border); border-radius:var(--radius);">
+            Casos coincidentes con los filtros del tablero: <b id="exp_disponibles" style="color:var(--primary2); font-size:20px;">0</b>
+          </div>
+          
+          <div class="field" style="margin-bottom: 16px;">
+            <label>Ordenar por prioridad</label>
+            <select id="exp_orden">
+              <option value="score">Mayor Score de Riesgo (Recomendado)</option>
+              <option value="qdias">Mayor QDIAS</option>
+              <option value="update">Más días sin actualizar</option>
+            </select>
+          </div>
+
+          <div class="field" style="margin-bottom: 24px;">
+            <label>Cantidad de casos a bajar</label>
+            <input type="number" id="exp_cantidad" min="1" value="5" style="font-size: 18px; font-weight: 900;" />
+            <small style="color:var(--muted); font-size:12px; margin-top:4px; font-weight:700;">Dejá en blanco o poné un número grande para bajar todos.</small>
+          </div>
+
+          <div style="display: flex; gap: 16px; justify-content: flex-end;">
+            <button class="btn" onclick="cerrarModalExportar()">Cancelar</button>
+            <button class="btn primary" onclick="ejecutarExportacion()">Descargar Excel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL MENSAJES -->
+      <div class="modalOverlay" id="modalOverlay" onclick="closeModalIfOutside(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+          <div class="modalHeader">
+            <div class="tabs">
+              <button class="tab active" id="tab_desv" onclick="switchTab('desv')">Desvinculado</button>
+              <button class="tab" id="tab_jefe" onclick="switchTab('jefe')">Jefe</button>
+            </div>
+            <div style="display:flex; gap:16px;">
+              <button class="btn primary" onclick="copyText(activeTab==='desv'?'modal_msg_desv':'modal_msg_jefe')">📋 Copiar</button>
+              <button class="btn" style="background:var(--danger); color:#000;" onclick="closeMessagesModal()">✖ Cerrar</button>
+            </div>
+          </div>
+          <textarea id="modal_msg_desv" readonly></textarea>
+          <textarea id="modal_msg_jefe" readonly class="hide"></textarea>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // ========= AUTHENTICATION (BLOQUEO) =========
+  // Comprueba si ya nos autenticamos en esta sesión (para no pedirla si se recarga la pestaña)
+  (function checkSession(){
+    if(sessionStorage.getItem('v3_auth') === 'ok'){
+      document.body.classList.remove('locked');
+    }
+  })();
+
+  function verifyAuth(){
+    const pwd = $('auth_pwd').value;
+    
+    // El arreglo objetivo equivale a "matrix3" encriptado matemáticamente
+    // Cálculo de ejemplo: charCodeAt(index) * 3 - 5
+    const target = [322, 286, 343, 337, 310, 355, 148];
+    
+    let isValid = pwd.length === target.length;
+    if(isValid){
+      for(let i=0; i<pwd.length; i++){
+        if((pwd.charCodeAt(i) * 3 - 5) !== target[i]){
+          isValid = false;
+          break;
+        }
+      }
+    }
+
+    if(isValid){
+      sessionStorage.setItem('v3_auth', 'ok');
+      document.body.classList.remove('locked');
+    } else {
+      const err = $('auth_error');
+      err.style.display = 'block';
+      err.style.animation = 'none'; // reset
+      setTimeout(() => err.style.animation = 'shake 0.4s', 10);
+      $('auth_pwd').value = '';
+      $('auth_pwd').focus();
+    }
+  }
+
+  // ========= THEME =========
+  function applyTheme(t){
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('theme', t);
+    $('theme_btn').textContent = (t === 'dark') ? '☀️ Tema' : '🌙 Tema';
+  }
+  function toggleTheme(){
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+  (function initTheme(){ applyTheme(localStorage.getItem('theme') || 'light'); })();
+
+  // ========= NAV =========
+  const VIEW_NAMES = ['resumen','tablero','mensajes','historial','finalizados'];
+  function showView(name){
+    VIEW_NAMES.forEach(v => {
+      $('view_' + v).classList.toggle('hide', v !== name);
+      $('nav_' + v).classList.toggle('active', v === name);
+    });
+  }
+
+  // ========= STATUS / LIB =========
+  function setStatus(text, color){ $('status').textContent = text; $('status').style.color = color; }
+  function setLib(ok){
+    $('lib_badge').textContent = ok ? 'XLSX LISTO' : 'XLSX NO DISPONIBLE';
+    $('lib_badge').style.color = '#000';
+    setStatus(ok ? 'Listo para cargar Excel' : 'Falta xlsx.full.min.js', ok ? 'var(--ok)' : 'var(--danger)');
+  }
+
+  // ========= HELPERS =========
+  function norm(v){ return String(v ?? '').trim().toUpperCase(); }
+  function fmt(v){
+    if (v instanceof Date && !isNaN(v)) return v.toLocaleDateString('es-AR');
+    return String(v ?? '');
+  }
+  function toNumber(v){
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const n = Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+  function parseDate(v){
+    if (v instanceof Date && !isNaN(v)) return v;
+    const s = String(v ?? '').trim();
+    if (!s) return null;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m){
+      let y = parseInt(m[3],10); if (y < 100) y += 2000;
+      const d = new Date(y, parseInt(m[2],10)-1, parseInt(m[1],10));
+      return isNaN(d) ? null : d;
+    }
+    const d2 = new Date(s);
+    return isNaN(d2) ? null : d2;
+  }
+  function daysSince(date){ if (!date) return null; return Math.floor((new Date() - date)/(1000*60*60*24)); }
+  function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+  function sumarCol(col, n){
+    const idx = XLSX.utils.decode_col(col);
+    return XLSX.utils.encode_col(idx + n);
+  }
+  function isCoordLogistica(det){ return norm(det).includes('COORDINADO ENTREGA LOGISTICA'); }
+  function isCoordSala(det){ return norm(det).includes('COORDINADO ENTREGA EN SALA'); }
+  
+  function semaforoByQdias(q){
+    const qn = toNumber(q);
+    if (qn === null) return {cls:'warn', label:'SIN QDIAS'};
+    if (qn >= 60) return {cls:'bad', label:'VENCIDO (≥60)'};
+    if (qn >= 30) return {cls:'warn', label:'PRIORIDAD'};
+    return {cls:'ok', label:'OK'};
+  }
+  
+  function setSemaforoChip(qdias){
+    const chip = $('sema_chip');
+    if(qdias === null) {
+      chip.style.display = 'none';
+      return;
+    }
+    chip.style.display = 'inline-flex';
+    const s = semaforoByQdias(qdias);
+    chip.className = `sema ${s.cls}`;
+    $('sema_text').textContent = s.label;
+  }
+
+  // ========= DATA =========
+  let dataActivos = [];
+  let dataHistorico = [];
+  let mapActivos = new Map();
+  let mapHistorico = new Map();
+  let ultimoRegistro = null;
+  let ultimoHistorico = null;
+
+  const filters = {
+    reg:'', estado:'(TODOS)', detalle:'(TODOS)', minQdias:0, minSinUpd:0, soloVencidos:false, soloCoord:false, soloContacto:false
+  };
+
+  // ========= CLEAR UI =========
+  function clearCaseUI(msg){
+    [
+      'res_update','res_qdias','res_estado','res_detalle','res_ticket','res_eq_id','res_eq_serie','res_eq_modelo',
+      'res_fecha_rec','res_tipo_rec','res_nom','res_dni','res_tel','res_mail','res_jnom','res_jtel','res_jmail'
+    ].forEach(id => $(id).value = '');
+    $('tbl_hist_resumen').innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center;">${escapeHtml(msg)}</td></tr>`;
+    $('tbl_hist_full').innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center;">${escapeHtml(msg)}</td></tr>`;
+    $('msg_desv').value = 'Buscá un registro para generar el mensaje…';
+    $('msg_jefe').value = 'Buscá un registro para generar el mensaje…';
+    $('modal_msg_desv').value = ''; $('modal_msg_jefe').value = '';
+    setSemaforoChip(null);
+    ultimoRegistro = null;
+  }
+  function clearHistoricoUI(msg){
+    ['h_res_reg','h_res_fuente','h_res_nom','h_res_estado','h_res_detalle','h_res_fecha_rec','h_res_qdias','h_res_ticket','h_res_eqid','h_res_serie','h_res_modelo']
+      .forEach(id => $(id).value = '');
+    $('tbl_hist_finalizado_contactos').innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center;">${escapeHtml(msg)}</td></tr>`;
+    ultimoHistorico = null;
+  }
+
+  // ========= LOAD EXCEL =========
+  $('file_input').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (typeof window.XLSX === 'undefined'){
+      setLib(false);
+      alert("No se detectó XLSX. Poné 'xlsx.full.min.js' en la misma carpeta del HTML.");
+      return;
+    }
+    setStatus('Procesando archivo…', 'var(--warning)');
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try{
+        const data = new Uint8Array(evt.target.result);
+        const wb = XLSX.read(data, { type:'array', cellDates:true });
+
+        const shAct = wb.SheetNames.includes('Desvinculados') ? 'Desvinculados' : wb.SheetNames[0];
+        dataActivos = XLSX.utils.sheet_to_json(wb.Sheets[shAct], { header:'A', range:1, defval:'', raw:true });
+
+        const shHist = wb.SheetNames.includes('Historico') ? 'Historico' : null;
+        dataHistorico = shHist ? XLSX.utils.sheet_to_json(wb.Sheets[shHist], { header:'A', range:1, defval:'', raw:true }) : [];
+
+        mapActivos = new Map();
+        dataActivos.forEach(r => { const k = norm(r.A); if (k) mapActivos.set(k, r); });
+        mapHistorico = new Map();
+        dataHistorico.forEach(r => { const k = norm(r.A); if (k) mapHistorico.set(k, r); });
+
+        $('hist_sheet_badge').textContent = shHist ? `Hoja Historico: lista (${dataHistorico.length})` : 'Hoja Historico: NO encontrada';
+
+        setStatus(`✅ Cargado: ${shAct} (${dataActivos.length})${shHist ? ' + Historico ('+dataHistorico.length+')' : ''}`, 'var(--ok)');
+        populateFilterOptions();
+        buildDashboard();
+        clearCaseUI('Ingresá un registro y presioná Enter');
+        clearHistoricoUI('Ingresá un registro finalizado o buscá por nombre');
+        $('reg_input').focus();
+      }catch(err){
+        console.error(err);
+        setStatus('❌ Error leyendo el Excel (ver F12/Console)', 'var(--danger)');
+        alert('Error leyendo el Excel. Revisá F12 > Console.');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  // ========= SEARCH ACTIVOS =========
+  $('reg_input').addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(); });
+  
+  $('reg_input').addEventListener('input', (e) => {
+    const currentVal = norm(e.target.value);
+    const loadedVal = ultimoRegistro ? norm(ultimoRegistro.A) : null;
+    if (currentVal !== loadedVal) {
+      ultimoRegistro = null;
+      $('contacto_nro').value = ''; 
+      clearCaseUI(currentVal === '' ? 'Ingresá un registro y presioná Enter' : 'Presioná Enter para buscar...');
+    }
+  });
+
+  $('contacto_nro').addEventListener('input', () => { if (ultimoRegistro) generateMessages(ultimoRegistro); });
+
+  function countContactBlocks(row){
+    const starts = ['Z','AD','AH','AL','AP'];
+    let c = 0;
+    for (const col of starts){
+      const vals = [row[col], row[sumarCol(col,1)], row[sumarCol(col,2)], row[sumarCol(col,3)]];
+      if (vals.some(v => norm(v) !== '')) c++;
+    }
+    return c;
+  }
+
+  function buildHistoryRowsHtml(row){
+    const starts = ['Z','AD','AH','AL','AP'];
+    const lines = [];
+    starts.forEach((col,i)=>{
+      const f=row[col], t=row[sumarCol(col,1)], ev=row[sumarCol(col,2)], ob=row[sumarCol(col,3)];
+      if (![f,t,ev,ob].some(v => norm(v) !== '')) return;
+      lines.push(`<tr><td><b>${i+1}</b></td><td>${escapeHtml(fmt(f))}</td><td>${escapeHtml(fmt(t))}</td><td>${escapeHtml(fmt(ev))}</td><td>${escapeHtml(fmt(ob))}</td></tr>`);
+    });
+    return lines.join('') || `<tr><td colspan="5" class="muted" style="text-align:center;">Sin contactos registrados</td></tr>`;
+  }
+
+  function renderHistory(row){
+    const html = buildHistoryRowsHtml(row);
+    $('tbl_hist_resumen').innerHTML = html;
+    $('tbl_hist_full').innerHTML = html;
+  }
+
+  function runSearch(){
+    const key = norm($('reg_input').value);
+    if (!key) return clearCaseUI('Ingresá un registro');
+    if (mapActivos.size === 0) return clearCaseUI('Primero cargá el Excel');
+    const row = mapActivos.get(key);
+    if (!row) return clearCaseUI(`No se encontró el registro: ${key}`);
+
+    ultimoRegistro = row;
+    if (!String($('contacto_nro').value || '').trim()) $('contacto_nro').value = String(Math.min(countContactBlocks(row)+1, 5));
+
+    $('res_update').value = fmt(row.BE);
+    $('res_qdias').value = fmt(row.P);
+    setSemaforoChip(row.P);
+
+    $('res_estado').value = fmt(row.M); $('res_detalle').value = fmt(row.N);
+    $('res_ticket').value = fmt(row.T); $('res_eq_id').value = fmt(row.U); $('res_eq_serie').value = fmt(row.V); $('res_eq_modelo').value = fmt(row.W);
+    $('res_fecha_rec').value = fmt(row.S); $('res_tipo_rec').value = fmt(row.BF);
+    $('res_nom').value = fmt(row.G); $('res_dni').value = fmt(row.F); $('res_tel').value = fmt(row.H); $('res_mail').value = fmt(row.I);
+    $('res_jnom').value = fmt(row.J); $('res_jtel').value = fmt(row.K); $('res_jmail').value = fmt(row.L);
+
+    renderHistory(row);
+    generateMessages(row);
+  }
+
+  // ========= MENSAJES =========
+  function generateMessages(row){
+    const reg = fmt(row.A);
+    const contactoNro = String($('contacto_nro').value || '1').trim() || '1';
+    const desvNombre = fmt(row.G);
+    const ticket = fmt(row.T), eqId = fmt(row.U), eqSerie = fmt(row.V), eqModelo = fmt(row.W);
+    const firma = "Leonardo Agustín Gómez Neyra\nJefatura de Microinformática | Movistar Argentina";
+
+    const bloqueDatosLogistica = [
+      "Datos de la notebook",
+      "ID (Nombre de equipo):",
+      "Nro. de serie:",
+      "Marca / Modelo:",
+      "",
+      "Responsable de la devolución",
+      "Nombre:",
+      "DNI:",
+      "Teléfono:",
+      "Email:",
+      "",
+      "Domicilio de retiro",
+      "Dirección:",
+      "Localidad:",
+      "Provincia:",
+      "Código Postal:",
+      "",
+      "Disponibilidad",
+      "Retirar los días:",
+      "En el horario:"
+    ].join("\n");
+
+    const msgDesv = [
+      `Recupero de equipos de microinformática del usuario desvinculado: ${desvNombre} (R${reg}) // Contacto Nro. ${contactoNro}`,
+      "",
+      "Estimado/a,",
+      "",
+      "Nos comunicamos desde la Jefatura de Microinformática de Movistar con relación al proceso de recupero de la notebook / PC laboral.",
+      "Solicitamos nos informe lo siguiente:",
+      "",
+      "1) Si el equipo está en su poder, infórmenos el método de devolución que empleará:",
+      "   A) Devolución personal en sala técnica de Microinformática.",
+      "   B) Retiro desde el domicilio a través del servicio logístico.",
+      "",
+      "2) Si el equipo lo entregó en su jefatura al momento de desvincularse:",
+      "   A) Nombre y contacto del usuario que recibió el equipo",
+      "   B) Fecha aproximada en la que realizó la entrega.",
+      "",
+      "Salas de Microinformática habilitadas (Opción 1-A):",
+      "Edificio REPUBLICA | Av. Corrientes 707, CABA | L a V de 9 a 16 hs.",
+      "Edificio DEFENSA | Defensa 143, CABA | L a V de 9 a 16 hs.",
+      "Edificio VERNET | Av. La Plata 1540, CABA | Lunes de 9 a 14 hs.",
+      "Edificio AVELLANEDA | Av. Rivadavia 535, Avellaneda, Bs. As. | L a V de 9 a 16 hs.",
+      "Logística MENDOZA | Chile 1558, Mendoza capital | L de 9 a 16 hs.",
+      "Edificio CORDOBA | Diego Cala 380 PB, Córdoba | Disponibilidad bajo coordinación.",
+      "",
+      "Datos necesarios para retiro por logística (Opción 1-B):",
+      "",
+      bloqueDatosLogistica,
+      "",
+      "Si ya le hemos consultado por este asunto con anterioridad, le pedimos nos lo comunique. Debido al alto volumen de comunicaciones, pueden producirse duplicidades o falta de identificación de respuestas anteriores. Sepa disculparnos por el inconveniente.",
+      "",
+      "Agradecemos su colaboración,",
+      "",
+      firma
+    ].join("\n");
+
+    const bloqueConfirmacionEquipo = [
+      "Por favor, ¿nos confirma si los siguientes datos del equipo son correctos?",
+      ticket ? `- Ticket: ${ticket}` : "- Ticket: (si aplica)",
+      `- ID (Nombre de equipo): ${eqId || '(sin dato)'}`,
+      `- Nro. de serie: ${eqSerie || '(sin dato)'}`,
+      `- Marca / Modelo: ${eqModelo || '(sin dato)'}`
+    ].join("\n");
+
+    const msgJefe = [
+      `Recupero de equipos de microinformática del usuario desvinculado: ${desvNombre} (R${reg}) // Contacto Nro. ${contactoNro}`,
+      "",
+      "Estimado/a,",
+      "",
+      "Nos comunicamos desde la Jefatura de Microinformática de Movistar para solicitar su colaboración con el recupero de equipamiento de un usuario desvinculado.",
+      "",
+      "Agradecemos nos confirme por favor:",
+      "1) Si el equipo se encuentra en su poder / bajo su custodia, o si fue entregado a otra persona / sector.",
+      "2) En caso de haber sido entregado, indicar a quién (nombre + contacto) y fecha aproximada de entrega.",
+      "",
+      bloqueConfirmacionEquipo,
+      "",
+      "Si corresponde retiro logístico, necesitamos los siguientes datos:",
+      "",
+      bloqueDatosLogistica,
+      "",
+      "Muchas gracias,",
+      "",
+      firma
+    ].join("\n");
+
+    $('msg_desv').value = msgDesv; $('msg_jefe').value = msgJefe;
+    $('modal_msg_desv').value = msgDesv; $('modal_msg_jefe').value = msgJefe;
+  }
+
+  // ========= COPY & COPY RESUMEN =========
+  function copyText(id){
+    const el = $(id);
+    try{
+      el.focus(); el.select(); el.setSelectionRange(0, 999999);
+      const ok = document.execCommand('copy');
+      if (ok) return alert('✅ Copiado al portapapeles');
+    }catch(_e){}
+    alert('⚠️ No pude copiar automático. Seleccioná y Ctrl+C.');
+  }
+
+  function copyResumenCaso(){
+    if (!ultimoRegistro) return alert('Primero buscá un registro (ID + Enter).');
+    const r = ultimoRegistro;
+    const det = fmt(r.N);
+    const sem = semaforoByQdias(r.P).label;
+    const coord = (isCoordLogistica(det) || isCoordSala(det)) ? ' (DEPENDENCIA TERCEROS)' : '';
+    const texto = [
+      `RESUMEN CASO R${fmt(r.A)}`,
+      `Desvinculado: ${fmt(r.G)}`,
+      `Estado/Detalle: ${fmt(r.M)} / ${det}${coord}`,
+      `QDIAS: ${fmt(r.P)} | Semáforo: ${sem}`,
+      `Fecha Update (BE): ${fmt(r.BE)}`,
+      `Ticket: ${fmt(r.T)}`,
+      `Equipo (ID/Serie/Modelo): ${[fmt(r.U),fmt(r.V),fmt(r.W)].filter(Boolean).join(' | ') || '(sin dato)'}`,
+      `Jefe: ${[fmt(r.J),fmt(r.L)].filter(Boolean).join(' - ') || '(sin dato)'}`
+    ].join('\n');
+    
+    const tmp = document.createElement('textarea');
+    tmp.value = texto;
+    document.body.appendChild(tmp);
+    tmp.select();
+    try { document.execCommand('copy'); alert('✅ Resumen copiado al portapapeles'); }
+    catch { alert('⚠️ No pude copiar automáticamente.'); }
+    finally { document.body.removeChild(tmp); }
+  }
+
+  // ========= MODAL =========
+  let activeTab = 'desv';
+  function openMessagesModal(){ $('modalOverlay').style.display = 'flex'; switchTab(activeTab); }
+  function closeMessagesModal(){ $('modalOverlay').style.display = 'none'; }
+  function closeModalIfOutside(e){ if (e.target.id === 'modalOverlay') closeMessagesModal(); }
+  function switchTab(which){
+    activeTab = which;
+    $('tab_desv').classList.toggle('active', which === 'desv');
+    $('tab_jefe').classList.toggle('active', which === 'jefe');
+    $('modal_msg_desv').classList.toggle('hide', which !== 'desv');
+    $('modal_msg_jefe').classList.toggle('hide', which !== 'jefe');
+  }
+
+  // ========= TABLERO =========
+  function groupCount(arr, fn){
+    const m = new Map();
+    arr.forEach(r => { const k = (fn(r) || '').trim() || '(VACIO)'; m.set(k, (m.get(k)||0) + 1); });
+    return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+  }
+  
+  function riskScore(row){
+    const qdias = toNumber(row.P) ?? 0;
+    const dUpd = daysSince(parseDate(row.BE));
+    let tol = 5;
+    if (isCoordLogistica(row.N || '')) tol = 7;
+    if (isCoordSala(row.N || '')) tol = 3;
+    const lackUpd = (dUpd === null) ? 30 : Math.max(0, dUpd - tol);
+    const stage = norm(row.M).startsWith('CONTACTO') ? 1 : 0;
+    return { qdias, dUpd: dUpd ?? '-', score: Math.round(qdias + (lackUpd*2) + (stage*5)) };
+  }
+
+  function populateFilterOptions(){
+    const estSet = new Set(), detSet = new Set();
+    dataActivos.forEach(r => { estSet.add(fmt(r.M).trim() || '(VACIO)'); detSet.add(fmt(r.N).trim() || '(VACIO)'); });
+    $('f_estado').innerHTML = ['(TODOS)', ...[...estSet].sort()].map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+    $('f_detalle').innerHTML = ['(TODOS)', ...[...detSet].sort()].map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
+    $('f_estado').value = '(TODOS)'; $('f_detalle').value = '(TODOS)';
+  }
+
+  function readFiltersFromUI(){
+    filters.reg = String($('f_reg').value || '').trim();
+    filters.estado = $('f_estado').value || '(TODOS)';
+    filters.detalle = $('f_detalle').value || '(TODOS)';
+    filters.minQdias = Number($('f_min_qdias').value || 0);
+    filters.minSinUpd = Number($('f_min_sinupd').value || 0);
+    filters.soloVencidos = !!$('f_solo_vencidos').checked;
+    filters.soloCoord = !!$('f_solo_coord').checked;
+    filters.soloContacto = !!$('f_solo_contacto').checked;
+  }
+  
+  function resetFilters(){
+    $('f_reg').value=''; $('f_estado').value='(TODOS)'; $('f_detalle').value='(TODOS)';
+    $('f_min_qdias').value=0; $('f_min_sinupd').value=0;
+    $('f_solo_vencidos').checked=false; $('f_solo_coord').checked=false; $('f_solo_contacto').checked=false;
+    applyFilters();
+  }
+  
+  function applyFilters(){ readFiltersFromUI(); buildDashboard(); }
+
+  function toggleContacto() {
+    const cb = $('f_solo_contacto');
+    cb.checked = !cb.checked;
+    applyFilters();
+  }
+
+  // ========= EXPORTACIÓN AVANZADA A EXCEL =========
+  function abrirModalExportar() {
+    const activosFiltrados = filterActivos(dataActivos);
+    if(activosFiltrados.length === 0){
+      return alert('⚠️ No hay casos que coincidan con los filtros del tablero para exportar.');
+    }
+    
+    $('exp_disponibles').textContent = activosFiltrados.length;
+    $('exp_cantidad').max = activosFiltrados.length;
+    
+    // Sugerir 5, o el total si hay menos de 5
+    $('exp_cantidad').value = Math.min(5, activosFiltrados.length); 
+    
+    $('modalExportOverlay').style.display = 'flex';
+  }
+
+  function cerrarModalExportar() {
+    $('modalExportOverlay').style.display = 'none';
+  }
+
+  function ejecutarExportacion() {
+    let activosFiltrados = filterActivos(dataActivos);
+    
+    // 1. Enriquecer temporalmente con score y dias para poder ordenar
+    let conScores = activosFiltrados.map(r => {
+      const rr = riskScore(r);
+      return { r, ...rr };
+    });
+
+    // 2. Ordenar según la selección del usuario
+    const orden = $('exp_orden').value;
+    conScores.sort((a, b) => {
+      if (orden === 'score') return b.score - a.score;
+      if (orden === 'qdias') return b.qdias - a.qdias;
+      if (orden === 'update') {
+         const updA = a.dUpd === '-' ? 0 : a.dUpd; // Tratar sin fecha como alta prioridad
+         const updB = b.dUpd === '-' ? 0 : b.dUpd;
+         return updB - updA; // Mayor cantidad de días arriba
+      }
+      return 0;
+    });
+
+    // 3. Volver a extraer la fila pura original para que el Excel salga limpio
+    let aExportar = conScores.map(x => x.r);
+
+    // 4. Recortar según la cantidad solicitada
+    let cantInput = $('exp_cantidad').value.trim();
+    let cant = parseInt(cantInput, 10);
+    
+    if (cantInput === '' || isNaN(cant) || cant <= 0) {
+      cant = aExportar.length; // Bajar todos si el campo es inválido o está vacío
+    } else {
+      cant = Math.min(cant, aExportar.length);
+    }
+    
+    aExportar = aExportar.slice(0, cant);
+
+    // 5. Preparar el Excel manteniendo las columnas (A, B, C...)
+    let allKeys = new Set();
+    aExportar.forEach(r => Object.keys(r).forEach(k => allKeys.add(k)));
+    const sortedKeys = Array.from(allKeys).sort((a, b) => {
+      // Ordenamiento natural por letras de columna (A, B... Z, AA, AB)
+      if (a.length === b.length) return a.localeCompare(b);
+      return a.length - b.length;
+    });
+
+    // 6. Escribir y descargar
+    const ws = XLSX.utils.json_to_sheet(aExportar, { header: sortedKeys });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Casos_a_Trabajar");
+    
+    const fecha = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Lote_Trabajo_${cant}_casos_${fecha}.xlsx`);
+    
+    cerrarModalExportar();
+  }
+
+  function filterActivos(arr){
+    const needle = norm(filters.reg);
+    return arr.filter(r => {
+      if (needle && !norm(r.A).includes(needle)) return false;
+      const est = fmt(r.M).trim() || '(VACIO)'; const det = fmt(r.N).trim() || '(VACIO)';
+      if (filters.estado !== '(TODOS)' && est !== filters.estado) return false;
+      if (filters.detalle !== '(TODOS)' && det !== filters.detalle) return false;
+      const q = toNumber(r.P) ?? 0; if (q < (filters.minQdias || 0)) return false;
+      const dUpd = daysSince(parseDate(r.BE)) ?? 9999; if (dUpd < (filters.minSinUpd || 0)) return false;
+      if (filters.soloVencidos && q < 60) return false;
+      if (filters.soloCoord && !(isCoordLogistica(det) || isCoordSala(det))) return false;
+      if (filters.soloContacto && !(est.startsWith('CONTACTO') && det === '')) return false;
+      return true;
+    });
+  }
+
+  function buildDashboard(){
+    const totalActivos = dataActivos.length; const totalHist = dataHistorico.length;
+    const activosFiltrados = filterActivos(dataActivos);
+    $('lbl_mostrando').textContent = totalActivos ? `• Mostrando ${activosFiltrados.length} de ${totalActivos} activos` : '';
+
+    const recup = dataHistorico.filter(r => norm(r.N) === 'RECUPERADO').length;
+    const noRec = dataHistorico.filter(r => norm(r.N) === 'NO RECUPERADO').length;
+    const deceso = dataHistorico.filter(r => norm(r.N) === 'DECESO').length;
+    const pct = totalHist ? Math.round((recup/totalHist) * 100) : 0;
+    const vencidos = activosFiltrados.filter(r => (toNumber(r.P) ?? 0) >= 60).length;
+    const coordLog = activosFiltrados.filter(r => isCoordLogistica(r.N || '')).length;
+    const coordSala = activosFiltrados.filter(r => isCoordSala(r.N || '')).length;
+
+    // KPI "En contacto" - NUEVO
+    const enContacto = activosFiltrados.filter(r => {
+      const est = String(r.M ?? '').trim().toUpperCase();
+      const det = String(r.N ?? '').trim();
+      return est.startsWith('CONTACTO') && det === '';
+    }).length;
+
+    const kpis = [
+      {v: activosFiltrados.length, t:'Activos (filtrados)'},
+      {v: vencidos, t:'Vencidos (≥60)'},
+      {v: coordLog, t:'Coord. Logística'},
+      {v: coordSala, t:'Coord. Sala'},
+      {v: totalHist, t:'Finalizados (Historico)'},
+      {v: totalHist ? (pct + '%') : '-', t:'% Recuperado (Hist)'},
+      {v: enContacto, t:'En contacto', isClickable: true}
+    ];
+
+    $('kpis').innerHTML = kpis.map(k => {
+      if(k.isClickable) {
+        return `<div class="kpi" onclick="toggleContacto()" title="Click para filtrar solo casos en gestion de contacto"><b>${k.v}</b><span>${k.t}</span></div>`;
+      }
+      return `<div class="kpi"><b>${k.v}</b><span>${k.t}</span></div>`;
+    }).join('');
+
+    const byEstado = groupCount(activosFiltrados, r => fmt(r.M));
+    const byDetalle = groupCount(activosFiltrados, r => fmt(r.N));
+    $('tbl_estado').innerHTML = byEstado.length ? byEstado.slice(0,18).map(([k,c]) => `<tr><td>${escapeHtml(k)}</td><td><b>${c}</b></td></tr>`).join('') : `<tr><td colspan="2" class="muted" style="text-align:center;">Sin datos</td></tr>`;
+    $('tbl_detalle').innerHTML = byDetalle.length ? byDetalle.slice(0,18).map(([k,c]) => `<tr><td>${escapeHtml(k)}</td><td><b>${c}</b></td></tr>`).join('') : `<tr><td colspan="2" class="muted" style="text-align:center;">Sin datos</td></tr>`;
+
+    const scored = activosFiltrados.map(r => ({r, ...riskScore(r), sem: semaforoByQdias(r.P)})).sort((a,b) => b.score - a.score).slice(0,30);
+    $('tbl_revisar').innerHTML = scored.length ? scored.map(x => `
+      <tr onclick="openFromDashboard('${String(x.r.A).replace(/'/g, "&#39;")}')" style="cursor:pointer;">
+        <td><b>${escapeHtml(fmt(x.r.A))}</b></td>
+        <td>
+          <span class="sema ${x.sem.cls}" style="height:auto; padding:6px 10px;">
+            <span class="dot"></span>
+            <b>${escapeHtml(x.sem.label.replace(' (≥60)',''))}</b>
+          </span>
+        </td>
+        <td>${escapeHtml(fmt(x.r.M))}</td>
+        <td>${escapeHtml(fmt(x.r.N))}</td>
+        <td>${escapeHtml(fmt(x.qdias))}</td>
+        <td>${escapeHtml(fmt(x.dUpd))}</td>
+        <td><b>${escapeHtml(fmt(x.score))}</b></td>
+      </tr>`).join('') : `<tr><td colspan="7" class="muted" style="text-align:center;">Sin datos</td></tr>`;
+  }
+  
+  function openFromDashboard(reg){ $('reg_input').value = String(reg); runSearch(); showView('resumen'); window.scrollTo({top:0, behavior:'smooth'}); }
+
+  // ========= BUSQUEDA HISTORICO =========
+  $('hist_reg_input').addEventListener('keydown', (e)=>{ if(e.key==='Enter') buscarHistorico(); });
+  $('hist_nom_input').addEventListener('keydown', (e)=>{ if(e.key==='Enter') buscarHistorico(); });
+
+  function renderHistoricoSeleccion(row){
+    if (!row) return clearHistoricoUI('Sin selección');
+    ultimoHistorico = row;
+    $('h_res_reg').value = fmt(row.A);
+    $('h_res_fuente').value = 'Historico';
+    $('h_res_nom').value = fmt(row.G);
+    $('h_res_estado').value = fmt(row.M);
+    $('h_res_detalle').value = fmt(row.N);
+    $('h_res_fecha_rec').value = fmt(row.S);
+    $('h_res_qdias').value = fmt(row.P);
+    $('h_res_ticket').value = fmt(row.T);
+    $('h_res_eqid').value = fmt(row.U);
+    $('h_res_serie').value = fmt(row.V);
+    $('h_res_modelo').value = fmt(row.W);
+    $('tbl_hist_finalizado_contactos').innerHTML = buildHistoryRowsHtml(row);
+  }
+
+  function buscarHistorico(){
+    if (!dataHistorico.length){
+      $('tbl_hist_busqueda').innerHTML = `<tr><td colspan="4" class="muted" style="text-align:center;">No se encontró la hoja Historico en el archivo cargado</td></tr>`;
+      return clearHistoricoUI('Hoja Historico no encontrada');
+    }
+
+    const reg = norm($('hist_reg_input').value);
+    const nom = norm($('hist_nom_input').value);
+
+    let rows = [];
+    if (reg){
+      const exact = mapHistorico.get(reg);
+      rows = exact ? [exact] : [];
+    } else if (nom){
+      rows = dataHistorico.filter(r => norm(r.G).includes(nom));
+    } else {
+      rows = dataHistorico.slice(0, 50);
+    }
+
+    $('tbl_hist_busqueda').innerHTML = rows.length ? rows.slice(0,200).map(r => `
+      <tr onclick="seleccionarHistoricoPorRegistro('${String(r.A).replace(/'/g, "&#39;")}')" style="cursor:pointer;">
+        <td><b>${escapeHtml(fmt(r.A))}</b></td>
+        <td>${escapeHtml(fmt(r.G))}</td>
+        <td>${escapeHtml(fmt(r.N))}</td>
+        <td>${escapeHtml(fmt(r.S))}</td>
+      </tr>`).join('') : `<tr><td colspan="4" class="muted" style="text-align:center;">Sin coincidencias</td></tr>`;
+
+    if (rows.length) renderHistoricoSeleccion(rows[0]);
+    else clearHistoricoUI('Sin coincidencias');
+  }
+
+  function seleccionarHistoricoPorRegistro(reg){
+    const row = mapHistorico.get(norm(reg));
+    if (row) renderHistoricoSeleccion(row);
+  }
+
+  function limpiarBusquedaHistorico(){
+    $('hist_reg_input').value = '';
+    $('hist_nom_input').value = '';
+    $('tbl_hist_busqueda').innerHTML = `<tr><td colspan="4" class="muted" style="text-align:center;">Búsqueda limpiada</td></tr>`;
+    clearHistoricoUI('Sin selección');
+  }
+
+  // ========= INIT =========
+  (function initApp(){
+    setLib(typeof window.XLSX !== 'undefined');
+    clearCaseUI('Cargá el Excel para comenzar');
+    clearHistoricoUI('Cargá el Excel para comenzar');
+    if (!dataActivos.length) buildDashboard();
+  })();
+</script>
+</body>
+</html>
